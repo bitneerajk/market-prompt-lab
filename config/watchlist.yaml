@@ -1,0 +1,31 @@
+# Market Prompt Lab — engine settings
+# Edit this file and push to GitHub; the next run picks it up.
+
+# Prices come from NSE's own website (nseindia.com): daily history plus the live quote.
+# Use NSE symbols exactly as on nseindia.com (EQ series).
+
+symbols:
+  - RELIANCE
+  - HDFCBANK
+  - TCS
+  - INFY
+  - BHARATFORG
+
+# Every 30 minutes during market hours (09:15–15:30 IST, Mon–Fri).
+# Indicators are computed from price data, then Claude writes the trade read.
+# No web search here, so each call is cheap.
+quick:
+  model: claude-sonnet-5-5
+  max_tokens: 1500
+
+# Once a day before the open (about 08:15 IST): a research note per stock
+# that uses Claude's web search for news, results dates and fund flows.
+deep:
+  enabled: true
+  model: claude-sonnet-5-5
+  max_searches: 4
+  max_tokens: 4000
+
+# Safety caps
+max_claude_calls_per_run: 12
+retention_days: 45

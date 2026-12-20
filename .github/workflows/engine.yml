@@ -1,0 +1,51 @@
+name: Analysis engine
+
+on:
+  schedule:
+    # Every 30 min, 08:30–16:00 IST, Mon–Fri (cron is UTC). The engine itself
+    # decides: before 09:15 → daily research notes, 09:15–15:45 → quick reads.
+    - cron: "0,30 3-10 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto, quick or deep"
+        default: "quick"
+        required: true
+      force:
+        description: "Run even outside market hours"
+        type: boolean
+        default: true
+
+concurrency:
+  group: engine
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-engine.txt
+      - run: pip install -r requirements-engine.txt
+      - name: Run engine
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::Add the DATABASE_URL secret (Settings → Secrets and variables → Actions)"; exit 1; fi
+          MODE="${{ github.event.inputs.mode || 'auto' }}"
+          FORCE=""
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then FORCE="--force"; fi
+          python -m engine.run --mode "$MODE" $FORCE
+
+  # keeps the free Render API warm during market hours so the site loads fast
+  ping:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule'
+    steps:
+      - run: curl -fsS --max-time 90 "${{ vars.API_URL || 'https://market-prompt-lab-api.onrender.com' }}/health" || true

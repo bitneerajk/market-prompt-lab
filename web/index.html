@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market prompt lab</title>
+<meta name="claude:search" content="A live dashboard of buy, hold and sell reads for an NSE watchlist, refreshed every 30 minutes during market hours, plus a prompt builder for stock market research with nine analyst-style templates: stock screener, DCF valuation, portfolio risk, pre-earnings brief, portfolio from scratch, technical analysis, dividend income, sector comparison and seasonality research. Pick a template, fill in the stock or details, switch between Indian and US market wording, then copy the finished prompt or run it with Claude. Clean white layout with a yellow highlight, like an analyst's worksheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#4f5a65,#9ba7b3);--line:light-dark(#dde2e7,#2a333d);--card:light-dark(#f3f5f7,#18202a);--y:#ffd84a;--yi:#101418;--slate:light-dark(#3d4a57,#c4ccd4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{padding:36px 0 20px;display:grid;gap:10px}
+header h1{font-size:clamp(32px,6vw,52px);letter-spacing:-.02em}
+header p{margin:0;color:var(--mute);max-width:62ch}
+</style>
+<header>
+  <h1>Market prompt lab</h1>
+  <p>Live trade reads on your watchlist, refreshed every 30 minutes in market hours, plus nine analyst-style prompts to copy.</p>
+  <nav class="seg" aria-label="Views"><button id="v-live" type="button" aria-pressed="true">Live signals</button><button id="v-lab" type="button" aria-pressed="false">Prompt lab</button></nav>
+</header>
+<style>
+#live{padding:8px 0 32px}
+.lh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:16px}
+.lh h2{font-size:clamp(24px,4vw,32px)}
+#status{color:var(--mute);font-size:14px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:10px;align-content:start;background:var(--bg)}
+.ct{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ct h3{margin:0;font-size:22px}
+.px{font-size:15px;color:var(--mute)}
+.badge{border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px;white-space:nowrap;border:1px solid var(--line)}
+.badge.buy,.badge.strong_buy{background:var(--y);color:var(--yi);border-color:var(--y)}
+.badge.sell,.badge.strong_sell{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hl{font-weight:700;margin:0}
+.plan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0}
+.plan div{display:grid;font-size:13px;color:var(--mute)}
+.plan b{font-size:16px;color:var(--ink)}
+.card ul{margin:0;padding-left:18px;font-size:14px}
+.meta{font-size:13px;color:var(--mute)}
+.card details{border-top:1px solid var(--line);padding-top:8px}
+.card summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
+.dn{font-size:14px}
+.dn table{border-collapse:collapse;display:block;overflow-x:auto;font-size:13px}
+.dn th,.dn td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+.srcs{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.srcs a{color:var(--ink)}
+#keyrow{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#keyrow[hidden]{display:none}
+#keyrow input{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;background:var(--bg)}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:24px;color:var(--mute)}
+</style>
+<section id="live">
+  <div class="lh"><h2 id="lt">Watchlist signals</h2><span id="status" role="status">Loading…</span></div>
+  <form id="keyrow" hidden onsubmit="return false"><input id="akey" type="password" placeholder="Access key" autocomplete="off"><button class="b go" id="keygo" type="button">Unlock</button></form>
+  <div id="cards"></div>
+  <p class="note" style="color:var(--mute);margin-top:16px">Prices from nseindia.com; signals combine indicators with Claude's read. Research only, not investment advice.</p>
+</section>
+
+<style>
+#picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 24px}
+@media(max-width:820px){#picker{grid-template-columns:repeat(2,minmax(0,1fr))}#picker .tp:first-child{grid-column:span 2}}
+.tp{text-align:start;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px;min-height:88px;display:grid;align-content:start;gap:4px}
+.tp b{font-size:16px;font-weight:800}
+.tp span{font-size:14px;color:var(--mute)}
+.tp[aria-pressed=true]{background:var(--y);color:var(--yi);border-color:var(--y)}
+.tp[aria-pressed=true] span{color:#3a3a2a}
+</style>
+<div id="lab" hidden>
+<section id="picker" aria-label="Templates"></section>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;border-radius:999px;padding:0 16px;min-height:38px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--ink)}
+</style>
+<div class="bar">
+  <div class="seg" role="group" aria-label="Market">
+    <button id="m-in" type="button">India</button>
+    <button id="m-us" type="button">US</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="guard"> Ask for sources, dates and a research-only note</label>
+</div>
+
+<style>
+.work{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px;padding:24px 0 8px}
+@media(max-width:900px){.work{grid-template-columns:minmax(0,1fr)}}
+.work h2{font-size:26px;margin-bottom:6px}
+.role{color:var(--mute);margin:0 0 18px;font-size:15px}
+.f{display:grid;gap:6px;margin-bottom:14px}
+.f label{font-weight:700;font-size:14px}
+.f input,.f textarea,.f select{width:100%;font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:46px}
+.f textarea{min-height:110px;resize:vertical}
+h3{font-size:16px;margin:22px 0 8px}
+#items{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+#items li{border-bottom:1px solid var(--line)}
+#items label{display:flex;gap:10px;align-items:flex-start;padding:10px 0;font-size:15px;min-height:44px}
+#items input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--ink)}
+#items li.off label{color:var(--mute);text-decoration:line-through}
+.pv{display:grid;gap:12px;align-content:start}
+.pvh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#prompt{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;font:14px/1.6 Manrope,sans-serif;max-height:560px;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.b{min-height:46px;padding:0 20px;border-radius:999px;border:1px solid var(--ink);background:var(--bg);font-weight:800}
+.b.go{background:var(--y);color:var(--yi);border-color:var(--y)}
+.b[hidden]{display:none}
+.note{font-size:13px;color:var(--mute);margin:0}
+#count{font-size:14px;color:var(--mute)}
+</style>
+<section class="work">
+  <div>
+    <h2 id="tname"></h2>
+    <p class="role" id="trole"></p>
+    <form id="fields" onsubmit="return false"></form>
+    <h3>What the analysis covers</h3>
+    <ul id="items"></ul>
+  </div>
+  <div class="pv">
+    <div class="pvh"><h2>Your prompt</h2><span id="count"></span></div>
+    <pre id="prompt"></pre>
+    <div class="btns">
+      <button class="b" id="copy" type="button">Copy prompt</button>
+      <button class="b go" id="run" type="button" hidden>Run with Claude</button>
+      <button class="b" id="stop" type="button" hidden>Stop</button>
+    </div>
+    <label class="chk" id="wsrow" hidden><input type="checkbox" id="ws"> Search the web for current figures</label>
+    <p class="note" id="msg" role="status"></p>
+  </div>
+</section>
+
+<style>
+#outw{padding:24px 0 48px}
+#outw[hidden]{display:none}
+#outw .pvh{border-top:3px solid var(--ink);padding-top:16px;margin-bottom:12px}
+#host{contain:paint;overflow:auto}
+#src{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;font-size:14px}
+#src a{color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer{padding:20px 0 40px;border-top:1px solid var(--line);color:var(--mute);font-size:13px}
+</style>
+<section id="outw" hidden>
+  <div class="pvh"><h2>Claude's analysis</h2><button class="b" id="copyout" type="button">Copy analysis</button></div>
+  <div id="host"></div>
+  <div id="src"></div>
+</section>
+
+</div>
+<footer>Prompts produce research, not personal financial advice. Check figures against exchange filings before acting on them.</footer>
+</main>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script>
+{
+const T=[
+{id:'screen',name:'Stock screener',q:'Which stocks fit my goals?',verb:'Include',
+ role:'Act as a senior equity analyst at Goldman Sachs with 20 years of experience screening stocks for high-net-worth clients. Build me a complete stock screening framework based on my goals.',
+ items:['The 10 stocks that best match my criteria, with tickers','P/E ratio compared with sector averages','Revenue growth over the past 5 years','Debt-to-equity check for each pick','Dividend yield and how sustainable it is','Competitive moat rating: weak, moderate or strong','Bull and bear price targets for the next 12 months','Risk score from 1 to 10 with the reasoning','Entry price zones and stop-loss levels'],
+ present:'Present it as a professional equity research report with a summary table.',lead:'My profile',search:true,
+ fields:[{k:'r',label:'Risk tolerance',opts:['Low','Moderate','High']},{k:'amt',label:'Amount to invest',ph:['$25,000','₹5 lakh']},{k:'h',label:'Time horizon',ph:['5 years','5 to 7 years']},{k:'sec',label:'Preferred sectors',ph:['Technology, healthcare','Banking, IT, consumer goods']}]},
+{id:'dcf',name:'DCF valuation',q:'What is it really worth?',verb:'Include',
+ role:'You are a senior investment banking analyst. Build a full discounted cash flow (DCF) valuation for the stock below.',
+ items:['5-year revenue projection with growth assumptions','Operating margin estimates based on past trends','Free cash flow for each year',['Weighted average cost of capital (WACC)','Weighted average cost of capital (WACC), using the Indian 10-year G-sec yield as the risk-free rate'],'Terminal value using exit multiple and perpetuity growth','Sensitivity table at different discount rates','DCF value compared with the current share price','A clear verdict: undervalued, fairly valued or overvalued','The key assumptions that could break the model'],
+ present:'Present it as an investment banking valuation memo with tables.',lead:'The stock',search:true,
+ fields:[{k:'s',label:'Ticker and company name',ph:['AAPL — Apple Inc.','TCS — Tata Consultancy Services']}]},
+{id:'risk',name:'Portfolio risk',q:'Where could it hurt?',verb:'Evaluate',
+ role:'You are a senior risk manager at a multi-asset fund. Run a full risk assessment of my portfolio.',
+ items:['How my holdings move together (correlation)','Sector concentration as a percentage breakdown','Geographic and currency exposure',['Sensitivity to interest rate changes','Sensitivity to interest rate changes, including RBI repo rate moves'],'A recession stress test with the estimated drawdown','Liquidity rating for each holding','Single-stock risk and position sizing advice','Worst-case scenarios with their probabilities','Hedges to reduce my 3 biggest risks','Rebalancing suggestions with exact percentages'],
+ present:'Present it as a professional risk report with a heat map summary table.',lead:'My portfolio',search:false,
+ fields:[{k:'p',label:'Holdings with approximate percentages and total value',ph:['AAPL 25%, MSFT 20%, VOO 40%, cash 15% — total $50,000','HDFC Bank 20%, Infosys 15%, Nifty 50 index fund 40%, gold ETF 10%, cash 15% — total ₹10 lakh'],area:true}]},
+{id:'earn',name:'Pre-earnings brief',q:'Buy, sell or wait?',verb:'Include',
+ role:'You are an equity research analyst covering this company. Prepare me for its upcoming earnings report.',
+ items:['The last 4 quarters of earnings vs estimates','Consensus revenue and EPS for the upcoming quarter',['The key metrics Wall Street is watching','The key metrics Dalal Street analysts are watching'],'Revenue breakdown by segment and trends','A summary of guidance from the last earnings call',['The move the options market is pricing in','The move the options market is pricing in (NSE F&O implied move, if the stock trades in F&O)'],'How the stock reacted after the last 4 reports','Bull case and bear case with price impact','My best play: buy before, sell before or wait'],
+ present:'Present it as a pre-earnings research brief with a decision summary at the top.',lead:'The company',search:true,
+ fields:[{k:'c',label:'Company name',ph:['Nvidia (NVDA)','Reliance Industries (RELIANCE)']},{k:'d',label:'Earnings date, if known',ph:['Late February','Mid January']}]},
+{id:'plan',name:'Portfolio from scratch',q:'Where do I start?',verb:'Create',
+ role:'You are a certified financial planner. Build me a personalised investment portfolio from scratch.',
+ items:[['Exact allocation across stocks, bonds and alternatives','Exact allocation across equity, debt and alternatives (gold, REITs, InvITs)'],['Specific ETFs or funds for each category, with tickers','Specific index funds, ETFs or mutual funds for each category, with NSE symbols or scheme names'],'Core holdings vs satellite positions, clearly labelled','Expected yearly return range based on history','Expected maximum drawdown in a bad year','A rebalancing schedule and the triggers for it',['Tax efficiency strategy for my account type','Tax efficiency strategy for my account type (LTCG, STCG, ELSS, PPF and NPS where relevant)'],['A dollar-cost averaging plan if I invest monthly','A monthly SIP plan'],'A benchmark to measure my performance','A one-page investment policy I can follow'],
+ present:'Present it as a professional investment policy document with an allocation breakdown.',lead:'My details',search:false,
+ fields:[{k:'a',label:'Age',ph:['32','26']},{k:'i',label:'Income',ph:['$85,000 a year','₹12 lakh a year']},{k:'sv',label:'Savings',ph:['$20,000','₹4 lakh']},{k:'g',label:'Goals',ph:['House deposit in 6 years, retire at 60','Home down payment in 5 years, retire at 55']},{k:'r',label:'Risk tolerance',opts:['Low','Moderate','High']},{k:'t',label:'Account type',ph:['Roth IRA and taxable brokerage','Demat account, PPF and NPS']}]},
+{id:'tech',name:'Technical analysis',q:'Where are the levels?',verb:'Analyse',
+ role:'You are a senior technical analyst on a trading desk. Read the charts of the stock below.',
+ items:['Trend direction on daily, weekly and monthly charts','Key support and resistance levels with exact prices','50, 100 and 200-day moving average signals','RSI, MACD and Bollinger Bands in plain English','Volume trends and what they say about buyers vs sellers','Chart patterns forming right now','Fibonacci levels for possible bounce zones','Ideal entry price, stop-loss and profit target','Risk-to-reward ratio for the current setup','Confidence rating from strong sell to strong buy'],
+ present:'Present it as a technical analysis report card with a clear trade plan.',lead:'The stock',search:true,
+ fields:[{k:'s',label:'Ticker',ph:['TSLA','BAJFINANCE']},{k:'pos',label:'Your current position, if any',ph:['Holding 20 shares at $240','Holding 50 shares at ₹6,800']}]},
+{id:'div',name:'Dividend income',q:'How much a month?',verb:'Build',
+ role:'You are a dividend income portfolio manager. Build me a dividend portfolio for steady income.',
+ items:['15 to 20 dividend stocks with tickers and current yield','A dividend safety score from 1 to 10 for each','Years of consecutive dividend growth','Payout ratio check to flag unsustainable dividends','Monthly income projection for my amount','Sector breakdown to avoid concentration','Dividend growth estimate for the next 5 years',['DRIP reinvestment projection over 10 years','Dividend reinvestment projection over 10 years'],['Tax impact of dividends in my account type','Tax impact of dividends in my account type (dividends are taxed at my income-tax slab rate)'],'Picks ranked from safest to most aggressive'],
+ present:'Present it as a dividend portfolio blueprint with an income projection table.',lead:'My situation',search:false,
+ fields:[{k:'amt',label:'Amount to invest',ph:['$100,000','₹25 lakh']},{k:'goal',label:'Monthly income goal',ph:['$500','₹12,000']},{k:'t',label:'Account type',ph:['Taxable brokerage','Demat account']},{k:'b',label:'Tax bracket',ph:['22%','30% slab, new regime']}]},
+{id:'sector',name:'Sector showdown',q:'Who wins the sector?',verb:'Include',
+ role:'You are a strategy consultant and sector analyst. Map the competitive landscape of the sector below.',
+ items:['The top 5 to 7 competitors with market cap','Revenue and profit margins side by side in a table','Moat analysis: brand, cost, network effects, switching costs','Market share trends over the past 3 years','Management quality based on capital allocation','Innovation pipeline and R&D spending','The biggest threats to the sector','SWOT analysis for the top 2 companies','My single best pick with a clear rationale','Catalysts that could move the winner in the next 12 months'],
+ present:'Present it as a strategy deck summary with comparison tables.',lead:'The sector',search:true,
+ fields:[{k:'s',label:'Industry or sector',ph:['US cloud software','Indian private-sector banks']}]},
+{id:'quant',name:'Seasonality and flows',q:'Is there an edge?',verb:'Research',
+ role:'You are a quantitative analyst at a hedge fund. Find the statistical patterns in the stock below.',
+ items:['Best and worst months historically','Day-of-week performance patterns',['How it reacts to Fed meetings and CPI reports','How it reacts to RBI policy meetings, US Fed decisions and India CPI releases'],['Recent insider buying and selling','Recent promoter and insider buying and selling (SEBI disclosures)'],['Whether big funds are buying or selling','Whether FIIs, DIIs and mutual funds are buying or selling'],['Short interest and squeeze potential','F&O open interest, short build-up and squeeze potential'],'Unusual options activity worth watching','Price behaviour before and after earnings','Sector rotation patterns that affect it','A summary of the statistical edge it gives'],
+ present:'Present it as a quantitative research memo with data tables.',lead:'The stock',search:true,
+ fields:[{k:'s',label:'Ticker',ph:['AMD','ICICIBANK']},{k:'per',label:'Time period you care about',ph:['Last 10 years','Last 10 years']}]}
+];
+const CTX={in:'Market: Indian equities (NSE/BSE). Use ₹, lakh and crore, the April–March financial year, and Indian tax and SEBI rules.',us:'Market: US equities. Use USD and US tax rules.'};
+const G='Ground every number in current data: give the date of each price, cite your sources, and mark anything that is an estimate. Treat this as research, not personal financial advice.';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={t:'screen',m:'in',g:true,v:{},off:{},ws:{}};
+const pick=x=>Array.isArray(x)?x[S.m==='in'?1:0]:x;
+const tp=()=>T.find(x=>x.id===S.t)||T[0];
+
+function build(){
+  const t=tp(),L=[t.role,'',CTX[S.m],'',t.verb+':'];
+  t.items.forEach((it,i)=>{if(!S.off[t.id+i])L.push('• '+pick(it))});
+  L.push('',t.present);
+  if(S.g)L.push('',G);
+  const multi=t.fields.length>1;
+  const vals=t.fields.map(f=>{const v=(S.v[t.id+'.'+f.k]||'').trim();return v?(multi?f.label+': '+v:v):''}).filter(Boolean);
+  L.push('',t.lead+': '+(vals.length?vals.join('; '):'['+t.fields.map(f=>f.label.toUpperCase()).join(', ')+']'));
+  return L.join('\n');
+}
+function save(){try{localStorage.setItem('mpl',JSON.stringify(S))}catch(e){}}
+function preview(){
+  const p=build();$('#prompt').textContent=p;
+  const t=tp(),n=t.items.filter((_,i)=>!S.off[t.id+i]).length;
+  $('#count').textContent=n+' of '+t.items.length+' sections';
+  save();
+}
+function drawPicker(){
+  $('#picker').innerHTML=T.map(t=>`<button class="tp" type="button" data-t="${t.id}" aria-pressed="${t.id===S.t}"><b>${esc(t.name)}</b><span>${esc(t.q)}</span></button>`).join('');
+}
+function drawForm(){
+  const t=tp(),mi=S.m==='in'?1:0;
+  $('#tname').textContent=t.name;$('#trole').textContent=t.role;
+  $('#fields').innerHTML=t.fields.map(f=>{
+    const id='f-'+t.id+'-'+f.k,val=esc(S.v[t.id+'.'+f.k]||'');
+    let ctl;
+    if(f.opts)ctl=`<select id="${id}" data-k="${f.k}"><option value="">Choose…</option>${f.opts.map(o=>`<option${S.v[t.id+'.'+f.k]===o?' selected':''}>${o}</option>`).join('')}</select>`;
+    else if(f.area)ctl=`<textarea id="${id}" data-k="${f.k}" placeholder="e.g. ${esc(f.ph[mi])}">${val}</textarea>`;
+    else ctl=`<input id="${id}" data-k="${f.k}" value="${val}" placeholder="e.g. ${esc(f.ph[mi])}" autocomplete="off">`;
+    return `<div class="f"><label for="${id}">${esc(f.label)}</label>${ctl}</div>`;
+  }).join('');
+  $('#items').innerHTML=t.items.map((it,i)=>{const off=!!S.off[t.id+i];return `<li class="${off?'off':''}"><label><input type="checkbox" data-i="${i}"${off?'':' checked'}><span>${esc(pick(it))}</span></label></li>`}).join('');
+  $('#m-in').setAttribute('aria-pressed',S.m==='in');$('#m-us').setAttribute('aria-pressed',S.m==='us');
+  $('#guard').checked=S.g;
+  $('#ws').checked=wsOn();
+  preview();
+}
+const wsOn=()=>S.ws[S.t]??tp().search;
+
+$('#picker').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.t=b.dataset.t;drawPicker();drawForm()});
+$('#fields').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S.v[S.t+'.'+k]=e.target.value;preview()});
+$('#items').addEventListener('change',e=>{const i=e.target.dataset.i;if(i==null)return;S.off[S.t+i]=!e.target.checked;e.target.closest('li').className=e.target.checked?'':'off';preview()});
+$('#m-in').addEventListener('click',()=>{S.m='in';drawForm()});
+$('#m-us').addEventListener('click',()=>{S.m='us';drawForm()});
+$('#guard').addEventListener('change',e=>{S.g=e.target.checked;preview()});
+$('#ws').addEventListener('change',e=>{S.ws[S.t]=e.target.checked;save()});
+
+async function copy(text,btn,label){
+  try{await navigator.clipboard.writeText(text);btn.textContent='Copied';}
+  catch(e){btn.textContent='Copy blocked — select the text instead';}
+  setTimeout(()=>btn.textContent=label,1800);
+}
+$('#copy').addEventListener('click',e=>copy(build(),e.currentTarget,'Copy prompt'));
+
+// Output rendering
+const host=$('#host'),root=host.attachShadow({mode:'open'});
+const CSS=`<style>:host{display:block;color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif}
+h1,h2,h3{line-height:1.15;margin:1.4em 0 .5em}h1{font-size:28px}h2{font-size:22px}h3{font-size:18px}
+p,li{max-width:75ch}table{border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{background:var(--card)}
+code{background:var(--card);padding:1px 5px;border-radius:4px}pre{background:var(--card);padding:12px;border-radius:8px;overflow:auto}
+a{color:inherit}blockquote{border-left:3px solid var(--y);margin:0;padding-left:14px;color:var(--mute)}hr{border:0;border-top:1px solid var(--line)}</style>`;
+let lastMd='',raf=0;
+function show(md){lastMd=md;if(raf)return;raf=requestAnimationFrame(()=>{raf=0;paint(lastMd)})}
+function paint(md){
+  if(window.marked&&window.DOMPurify){
+    const h=DOMPurify.sanitize(marked.parse(md),{FORBID_TAGS:['style','form','input','button','select','textarea','option'],FORBID_ATTR:['style','color','bgcolor']});
+    root.innerHTML=CSS+h;
+  }else{const d=new DOMParser().parseFromString('<p></p>','text/html');root.innerHTML=CSS;const p=document.createElement('div');p.style.whiteSpace='pre-wrap';p.textContent=md;root.appendChild(p)}
+}
+$('#copyout').addEventListener('click',e=>copy(lastMd,e.currentTarget,'Copy analysis'));
+
+let sample=null,ac=null,canSearch=false;
+async function run(){
+  const t=tp(),missing=t.fields.every(f=>!(S.v[t.id+'.'+f.k]||'').trim());
+  if(missing){$('#msg').textContent='Fill in '+t.fields[0].label.toLowerCase()+' first.';return}
+  ac=new AbortController();
+  $('#run').hidden=true;$('#stop').hidden=false;$('#msg').textContent='Working… this can take a minute or two.';
+  $('#outw').hidden=false;$('#src').textContent='';lastMd='';root.innerHTML=CSS+'<p>Thinking…</p>';
+  const useWs=canSearch&&wsOn();
+  try{
+    const r=await sample(build()+'\n\nWrite the whole answer in Markdown, using real Markdown tables for every table.',{modelTier:'complex',webSearch:useWs,signal:ac.signal,onText:({text})=>show(text)});
+    show(r.text);
+    $('#msg').textContent=(r.truncated?'The answer was cut short. ':'')+(useWs?'Done.':'Done — answered from Claude\'s knowledge without a web search, so check prices and dates.');
+    const src=$('#src');(r.sources||[]).filter(s=>/^https:\/\//.test(s.url)).forEach(s=>{const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener';a.textContent=s.title||new URL(s.url).hostname;src.appendChild(a)});
+  }catch(e){
+    if(e&&e.code==='not_granted'){$('#run').hidden=true;$('#wsrow').hidden=true;$('#msg').textContent='Running here isn\'t available — copy the prompt into a chat instead.'}
+    else if(e&&e.code==='rate_limited')$('#msg').textContent='Limit reached for now — try again later, or copy the prompt into a chat.';
+    else if(ac.signal.aborted)$('#msg').textContent='Stopped.';
+    else $('#msg').textContent='Something went wrong: '+((e&&e.message)||'unknown error');
+    if(e&&e.text)show(e.text);
+  }finally{$('#stop').hidden=true;if(!(sample===null))$('#run').hidden=false;ac=null}
+}
+$('#run').addEventListener('click',run);
+$('#stop').addEventListener('click',()=>ac&&ac.abort());
+
+function start(d){
+  try{const ls=JSON.parse(localStorage.getItem('mpl')||'null');if(ls)Object.assign(S,ls)}catch(e){}
+  if(d&&d.t)Object.assign(S,d);
+  S.v=S.v||{};S.off=S.off||{};S.ws=S.ws||{};
+  drawPicker();drawForm();
+}
+const h=window.claude&&window.claude.hot;
+if(h&&h.snapshot)h.snapshot(()=>S);
+if(h&&h.ready)h.ready(start);else start(h&&h.data||{});
+
+(async()=>{
+  try{
+    if(!window.claude||!window.claude.use)return;
+    sample=await window.claude.use('sample');
+    if(!sample)return;
+    $('#run').hidden=false;
+    try{const lim=await sample.limits();canSearch=!!(lim&&lim.webSearch)}catch(e){}
+    if(canSearch){$('#wsrow').hidden=false;$('#ws').checked=wsOn()}
+  }catch(e){}
+})();
+}
+</script>
+<script src="live.js"></script>
+</body>
+</html>

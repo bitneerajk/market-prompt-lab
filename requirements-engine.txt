@@ -1,0 +1,6 @@
+-r requirements-api.txt
+anthropic>=0.75
+nse==5.2.1
+pandas>=2.2
+numpy>=1.26
+PyYAML>=6.0

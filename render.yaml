@@ -1,0 +1,19 @@
+# Render Blueprint: Dashboard → New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: market-prompt-lab-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements-api.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DATABASE_URL
+        sync: false        # paste the Neon connection string
+      - key: ACCESS_KEY
+        sync: false        # optional: any password; the site will ask for it
+      - key: CORS_ORIGINS
+        value: "*"         # tighten to your Vercel URL once you know it
