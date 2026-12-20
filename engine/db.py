@@ -129,11 +129,14 @@ def history(symbol: str, mode: str | None, limit: int) -> list[dict]:
         return [_row(r) for r in c.execute(q)]
 
 
-def ran_since(mode: str, since: datetime) -> bool:
-    """True if a successful run of this mode started at or after `since`."""
+def ran_since(mode: str, since: datetime, include_running: bool = False) -> bool:
+    """True if a successful (or, optionally, still running) run of this mode started at or after `since`."""
+    ok = ["ok", "partial"] + (["running"] if include_running else [])
+    if get_engine().dialect.name == "sqlite":
+        since = since.replace(tzinfo=None)  # SQLite stores naive UTC
     with get_engine().connect() as c:
         q = (select(runs.c.id).where(runs.c.mode == mode, runs.c.started_at >= since,
-                                      runs.c.status.in_(["ok", "partial"])).limit(1))
+                                      runs.c.status.in_(ok)).limit(1))
         return c.execute(q).first() is not None
 
 

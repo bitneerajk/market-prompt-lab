@@ -1,51 +1,25 @@
 name: Analysis engine
 
+# Every 30 min, 08:30-16:00 IST, Mon-Fri (cron is UTC). This only wakes the
+# API on Render and asks it to run; the engine itself decides what is due
+# (before 09:15 -> daily research notes, 09:15-15:45 -> quick reads).
+# No secrets are needed here: keys live on Render.
 on:
   schedule:
-    # Every 30 min, 08:30–16:00 IST, Mon–Fri (cron is UTC). The engine itself
-    # decides: before 09:15 → daily research notes, 09:15–15:45 → quick reads.
     - cron: "0,30 3-10 * * 1-5"
   workflow_dispatch:
-    inputs:
-      mode:
-        description: "auto, quick or deep"
-        default: "quick"
-        required: true
-      force:
-        description: "Run even outside market hours"
-        type: boolean
-        default: true
-
-concurrency:
-  group: engine
-  cancel-in-progress: false
 
 jobs:
-  run:
+  tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-engine.txt
-      - run: pip install -r requirements-engine.txt
-      - name: Run engine
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Wake the API and start a run
         run: |
-          if [ -z "$DATABASE_URL" ]; then echo "::error::Add the DATABASE_URL secret (Settings → Secrets and variables → Actions)"; exit 1; fi
-          MODE="${{ github.event.inputs.mode || 'auto' }}"
-          FORCE=""
-          if [ "${{ github.event.inputs.force }}" = "true" ]; then FORCE="--force"; fi
-          python -m engine.run --mode "$MODE" $FORCE
-
-  # keeps the free Render API warm during market hours so the site loads fast
-  ping:
-    runs-on: ubuntu-latest
-    if: github.event_name == 'schedule'
-    steps:
-      - run: curl -fsS --max-time 90 "${{ vars.API_URL || 'https://market-prompt-lab-api.onrender.com' }}/health" || true
+          API="${{ vars.API_URL || 'https://market-prompt-lab-api.onrender.com' }}"
+          for i in 1 2 3 4; do
+            if curl -fsS --max-time 100 "$API/health"; then break; fi
+            echo "waiting for Render to wake up..."; sleep 15
+          done
+          echo
+          curl -fsS --max-time 60 -X POST "$API/api/tick"

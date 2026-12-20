@@ -156,3 +156,26 @@ def test_nse_live_quote_merge():
     df, live = merge_live(history_frame(nse_rows()), q)
     assert df["Close"].iloc[-1] == 916 and len(df) == 5
     assert live["vwap"] == 912 and live["date"] == "2026-12-18"
+
+
+def test_tick_endpoint(monkeypatch):
+    import time
+    from fastapi.testclient import TestClient
+    from api import main
+    from engine import run as runner
+    from tests.test_all import fake_daily
+    real = runner.run
+    monkeypatch.setattr(runner, "run", lambda mode, cfg, force=False: real(mode, cfg, force=force, fetch=lambda t: (fake_daily(), None)))
+    monkeypatch.setenv("ACCESS_KEY", "k")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    c = TestClient(main.app)
+    assert c.post("/api/tick?force=true").status_code == 401
+    r = c.post("/api/tick?force=true&mode=quick", headers={"X-Access-Key": "k"}).json()
+    assert r["started"] is True
+    for _ in range(50):
+        if not main._state["running"]:
+            break
+        time.sleep(0.1)
+    assert main._state["last"]["status"] == "ok"
+    again = c.post("/api/tick?force=true&mode=quick", headers={"X-Access-Key": "k"}).json()
+    assert again["started"] is False

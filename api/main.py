@@ -4,6 +4,8 @@ from __future__ import annotations
 import os
 import secrets
 import sys
+import threading
+from datetime import timedelta
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
@@ -11,11 +13,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from engine import db  # noqa: E402
+from engine import run as runner  # noqa: E402
 
 app = FastAPI(title="Market Prompt Lab API", version="1.0.0")
 
 origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET"],
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
                    allow_headers=["X-Access-Key"])
 
 
@@ -56,3 +59,44 @@ def history(symbol: str, mode: str | None = Query(default=None, pattern="^(quick
 @app.get("/api/runs", dependencies=[Depends(check_key)])
 def runs(limit: int = Query(default=20, ge=1, le=100)):
     return db.recent_runs(limit)
+
+
+# ---------------------------------------------------------------------------
+# Engine trigger. GitHub Actions calls this every 30 minutes; the engine runs
+# here on Render, so the Claude key and database URL live only on Render.
+# Safe to leave open: it runs at most once per 20 minutes per mode, only in
+# the right time window, and a forced run needs the access key.
+_lock = threading.Lock()
+_state = {"running": False, "last": None}
+MIN_GAP = timedelta(minutes=20)
+
+
+def _work(mode: str, force: bool):
+    try:
+        _state["last"] = runner.run(mode, runner.load_config(), force=force)
+    except Exception as e:  # recorded for /api/tick status
+        _state["last"] = {"status": "failed", "error": f"{type(e).__name__}: {e}"}
+    finally:
+        _state["running"] = False
+
+
+@app.api_route("/api/tick", methods=["GET", "POST"])
+def tick(mode: str = Query(default="auto", pattern="^(auto|quick|deep)$"), force: bool = False,
+         x_access_key: str | None = Header(default=None), key: str | None = Query(default=None)):
+    if force:
+        want = os.environ.get("ACCESS_KEY", "")
+        if want and not secrets.compare_digest(x_access_key or key or "", want):
+            raise HTTPException(status_code=401, detail="Forced runs need the access key")
+    m = runner.pick_mode(mode)
+    if m is None:
+        if not force:
+            return {"started": False, "reason": "outside market hours", "last": _state["last"]}
+        m = "quick"
+    with _lock:
+        if _state["running"]:
+            return {"started": False, "reason": "a run is in progress"}
+        if db.ran_since(m, db.now() - MIN_GAP, include_running=True):
+            return {"started": False, "reason": f"{m} ran in the last 20 minutes", "last": _state["last"]}
+        _state["running"] = True
+    threading.Thread(target=_work, args=(m, force), daemon=True).start()
+    return {"started": True, "mode": m}
