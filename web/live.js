@@ -9,16 +9,15 @@
   try { key = localStorage.getItem('mpl_key') || ''; } catch (e) {}
 
   // Tabs
+  const VIEWS = ['live', 'crypto', 'lab'];
   const show = v => {
-    $('#live').hidden = v !== 'live';
-    $('#lab').hidden = v !== 'lab';
-    $('#v-live').setAttribute('aria-pressed', v === 'live');
-    $('#v-lab').setAttribute('aria-pressed', v === 'lab');
+    VIEWS.forEach(x => { $('#' + x).hidden = x !== v; $('#v-' + x).setAttribute('aria-pressed', x === v); });
     if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+    window.dispatchEvent(new CustomEvent('mpl:view', {detail: v}));
   };
-  $('#v-live').addEventListener('click', () => show('live'));
-  $('#v-lab').addEventListener('click', () => show('lab'));
-  show(location.hash === '#lab' ? 'lab' : 'live');
+  VIEWS.forEach(x => $('#v-' + x).addEventListener('click', () => show(x)));
+  window.MPL_SHOW = show;
+  setTimeout(() => show(VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'live'), 0);
 
   const ago = iso => {
     if (!iso) return '';

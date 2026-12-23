@@ -45,6 +45,8 @@ class FakeClient:
 @pytest.fixture(autouse=True)
 def fresh_db():
     from engine import db
+    os.environ["DATABASE_URL"] = "sqlite:///test.db"
+    db._engine = None
     if os.path.exists("test.db"):
         db._engine = None
         os.remove("test.db")

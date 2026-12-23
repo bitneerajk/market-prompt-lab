@@ -57,6 +57,10 @@ def get_engine():
     global _engine
     if _engine is None:
         _engine = create_engine(database_url(), pool_pre_ping=True, future=True)
+        try:  # register the crypto tables on the shared metadata
+            import engine.crypto.store  # noqa: F401
+        except ImportError:
+            pass
         metadata.create_all(_engine)
     return _engine
 

@@ -1,0 +1,33 @@
+# Crypto paper trading — spot only, simulated. No real orders are ever placed.
+# Market data: Coinbase Exchange public API (USD pairs). Account shown in INR,
+# converted at the live USD/INR rate from Coinbase.
+
+assets: [BTC, ETH, SOL, AVAX, XRP, ADA, DOT, LINK]
+quote: USD
+
+account:
+  starting_balance_inr: 100000
+  fee_pct: 0.10          # per side, on trade value
+  slippage_pct: 0.05     # per side, added to entries and taken from exits
+
+rules:
+  min_score: 70          # only scores ABOVE this qualify
+  min_groups: 3          # independent indicator groups that must agree (trend is always one)
+  risk_per_trade_pct: 1.0
+  max_stop_pct: 10.0
+  min_stop_pct: 1.0
+  max_position_pct: 50.0 # of equity, so a tight stop can't put the whole account in one coin
+  reward_risk: 2.0       # target = entry + 2 x risk
+  breakeven_at_r: 1.0    # move stop to entry once price is +1R
+  exit_score_below: 40   # close if the setup falls apart
+  time_stop_hours: 72    # close if +1R isn't reached in 3 days
+  chase_limit_24h_pct: 12 # skip coins already up more than this in 24h
+
+circuit_breakers:
+  daily_loss_pct: 3.0    # stop new entries for the rest of the IST day
+  loss_streak: 3         # pause 24h after 3 losses in a row
+  max_drawdown_pct: 15.0 # pause until reset by hand
+  btc_volatility_1h_atr_pct: 3.0  # stay out when BTC is this wild
+
+timing:
+  min_minutes_between_ticks: 10

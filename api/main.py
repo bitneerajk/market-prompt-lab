@@ -100,3 +100,57 @@ def tick(mode: str = Query(default="auto", pattern="^(auto|quick|deep)$"), force
         _state["running"] = True
     threading.Thread(target=_work, args=(m, force), daemon=True).start()
     return {"started": True, "mode": m}
+
+
+# ---------------------------------------------------------------------------
+# Crypto paper trading (simulated; live Coinbase prices; no real orders)
+from engine.crypto import store as cstore  # noqa: E402
+from engine.crypto import trader as ctrader  # noqa: E402
+
+_cstate = {"running": False, "last": None}
+_clock = threading.Lock()
+
+
+def _crypto_work(force: bool):
+    from engine.crypto.data import Coinbase
+    feed = Coinbase()
+    try:
+        _cstate["last"] = ctrader.tick(feed, force=force)
+    except Exception as e:
+        _cstate["last"] = {"status": "failed", "error": f"{type(e).__name__}: {e}"}
+    finally:
+        feed.close()
+        _cstate["running"] = False
+
+
+@app.api_route("/api/crypto/tick", methods=["GET", "POST"])
+def crypto_tick(force: bool = False, x_access_key: str | None = Header(default=None),
+                key: str | None = Query(default=None)):
+    if force:
+        check_key(x_access_key, key)
+    with _clock:
+        if _cstate["running"]:
+            return {"started": False, "reason": "a crypto tick is in progress"}
+        _cstate["running"] = True
+    threading.Thread(target=_crypto_work, args=(force,), daemon=True).start()
+    return {"started": True}
+
+
+@app.get("/api/crypto/dashboard", dependencies=[Depends(check_key)])
+def crypto_dashboard():
+    d = ctrader.dashboard()
+    d["last_tick_result"] = _cstate["last"]
+    return d
+
+
+@app.get("/api/crypto/reports", dependencies=[Depends(check_key)])
+def crypto_reports(limit: int = Query(default=30, ge=1, le=365)):
+    return cstore.list_reports(limit)
+
+
+@app.post("/api/crypto/resume", dependencies=[Depends(check_key)])
+def crypto_resume():
+    """Clear a circuit-breaker pause (e.g. after the max-drawdown stop)."""
+    cstore.get_account(ctrader.load_config()["account"]["starting_balance_inr"])
+    cstore.save_account(paused_until=None, pause_reason=None, loss_streak=0)
+    return {"resumed": True}

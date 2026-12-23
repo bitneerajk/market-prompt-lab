@@ -47,3 +47,20 @@ The engine uses the open-source [`nse`](https://github.com/BennyThadikaran/NseIn
 ## Note
 
 Output is research generated from delayed data, not investment advice. Publishing buy/sell calls to the public in India falls under SEBI's Research Analyst rules — keep `ACCESS_KEY` set if the site isn't just for you.
+
+## Crypto paper trading (BTC, ETH, SOL, AVAX, XRP, ADA, DOT, LINK)
+
+Simulated spot trading on live Coinbase Exchange prices (public API, no key). **No real orders are placed — there is no exchange connection or order code in this repo.** The account starts at ₹1,00,000 and is valued at the live USD/INR rate from Coinbase. Settings: `config/crypto.yaml`.
+
+Every 30 minutes, 24/7 (`/api/crypto/tick`):
+1. **Manage the open position** by replaying every 5-minute candle since the last check: stop, target, move stop to breakeven at +1R. If one candle touches both stop and target, the stop is assumed to hit first; a gap below the stop fills at the open.
+2. **Scan all 8 coins** on 15m, 1h and daily candles plus the order book, and score each 0–100 across six independent groups: trend (25), momentum (20), volume (20), structure (20), order book (10), strength vs BTC (5). Penalties for chasing (>12% up in 24h) and a stretched daily RSI.
+3. **Market filter from BTC**: risk-off (BTC down on daily and 1h) or 1h ATR above 3% → stay in cash.
+4. **Enter at most one position**: the best coin scoring *above* 70 with at least 3 agreeing groups including trend, and room to a 2R target.
+5. **Log everything**: each coin's score, decision (entered / filtered / skipped / holding) and reason; every entry and exit with fees and slippage.
+
+Risk controls: 1% of equity at risk per trade; stop 1–10% (2×ATR, capped at 10%); target 2R; position capped at 50% of equity; no averaging down, and size shrinks with equity after losses; exit if the setup score falls below 40 or +1R isn't reached in 72h; pause after 3% daily loss (rest of IST day), 3 losses in a row (24h) or 15% drawdown (until `POST /api/crypto/resume` with the access key).
+
+A session report (IST day) is written automatically after midnight IST: equity change, trades, win rate, filtered signals, all-time stats. See the **Crypto paper** tab, or `GET /api/crypto/dashboard`.
+
+Render's free plan gives 750 instance-hours a month per workspace, shared with LeafDoc. Waking the service every 30 minutes, 24/7, uses most of that; if LeafDoc also needs hours, upgrade the instance or reduce the schedule.

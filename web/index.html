@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market prompt lab</title>
-<meta name="claude:search" content="A live dashboard of buy, hold and sell reads for an NSE watchlist, refreshed every 30 minutes during market hours, plus a prompt builder for stock market research with nine analyst-style templates: stock screener, DCF valuation, portfolio risk, pre-earnings brief, portfolio from scratch, technical analysis, dividend income, sector comparison and seasonality research. Pick a template, fill in the stock or details, switch between Indian and US market wording, then copy the finished prompt or run it with Claude. Clean white layout with a yellow highlight, like an analyst's worksheet.">
+<meta name="claude:search" content="A live dashboard of buy, hold and sell reads for an NSE watchlist, refreshed every 30 minutes during market hours, plus a crypto paper-trading dashboard and a prompt builder for stock market research with nine analyst-style templates: stock screener, DCF valuation, portfolio risk, pre-earnings brief, portfolio from scratch, technical analysis, dividend income, sector comparison and seasonality research. Pick a template, fill in the stock or details, switch between Indian and US market wording, then copy the finished prompt or run it with Claude. Clean white layout with a yellow highlight, like an analyst's worksheet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -32,7 +32,7 @@ header p{margin:0;color:var(--mute);max-width:62ch}
 <header>
   <h1>Market prompt lab</h1>
   <p>Live trade reads on your watchlist, refreshed every 30 minutes in market hours, plus nine analyst-style prompts to copy.</p>
-  <nav class="seg" aria-label="Views"><button id="v-live" type="button" aria-pressed="true">Live signals</button><button id="v-lab" type="button" aria-pressed="false">Prompt lab</button></nav>
+  <nav class="seg" aria-label="Views"><button id="v-live" type="button" aria-pressed="true">Live signals</button><button id="v-crypto" type="button" aria-pressed="false">Crypto paper</button><button id="v-lab" type="button" aria-pressed="false">Prompt lab</button></nav>
 </header>
 <style>
 #live{padding:8px 0 32px}
@@ -81,6 +81,47 @@ header p{margin:0;color:var(--mute);max-width:62ch}
 .tp[aria-pressed=true]{background:var(--y);color:var(--yi);border-color:var(--y)}
 .tp[aria-pressed=true] span{color:#3a3a2a}
 </style>
+<style>
+#crypto{padding:8px 0 40px}
+#crypto[hidden]{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin:12px 0 18px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:2px}
+.kpi span{font-size:13px;color:var(--mute)}.kpi b{font-size:22px}
+.kpi.hot{background:var(--y);color:var(--yi);border-color:var(--y)}.kpi.hot span{color:#3a3a2a}
+.banner{border-left:4px solid var(--ink);padding:10px 14px;background:var(--card);border-radius:0 10px 10px 0;margin:0 0 16px;font-size:15px}
+.ctable{width:100%;border-collapse:collapse;font-size:14px}
+.ctable th,.ctable td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.ctable th{font-size:13px;color:var(--mute);font-weight:700}
+.bar{height:8px;border-radius:4px;background:var(--line);min-width:60px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--ink)}
+.bar i.q{background:var(--y)}
+.dec{font-weight:800;font-size:13px}
+#curve{width:100%;height:160px;display:block}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+#crypto h3{font-size:18px;margin:26px 0 10px}
+.rep{border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin-bottom:8px}
+.rep summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center}
+</style>
+<section id="crypto" hidden>
+  <div class="lh"><h2>Crypto paper trading</h2><span id="cstatus" role="status">Loading…</span></div>
+  <p class="note" style="color:var(--mute);margin:0">Simulated spot trades on live Coinbase prices for BTC, ETH, SOL, AVAX, XRP, ADA, DOT and LINK. No real orders. Balance in ₹ at the live USD/INR rate.</p>
+  <div class="kpis" id="ckpis"></div>
+  <div class="banner" id="cbanner" hidden></div>
+  <div id="cpos"></div>
+  <h3>Market scan</h3>
+  <div class="scroll"><table class="ctable" id="cscan"><thead><tr><th>Coin</th><th>Price $</th><th>Score</th><th>24h</th><th>Decision</th><th>Why</th></tr></thead><tbody></tbody></table></div>
+  <h3>Equity</h3>
+  <svg id="curve" role="img" aria-label="Equity curve"></svg>
+  <div class="two">
+    <div><h3>Trades</h3><div class="scroll"><table class="ctable" id="ctrades"><thead><tr><th>Coin</th><th>Closed</th><th>P&amp;L ₹</th><th>R</th><th>Exit</th></tr></thead><tbody></tbody></table></div></div>
+    <div><h3>Recently filtered signals</h3><div class="scroll"><table class="ctable" id="cfilt"><thead><tr><th>When</th><th>Coin</th><th>Score</th><th>Reason</th></tr></thead><tbody></tbody></table></div></div>
+  </div>
+  <h3>Session reports</h3>
+  <div id="creps"></div>
+  <h3>Rules in force</h3>
+  <p class="note" id="crules" style="color:var(--mute)"></p>
+</section>
 <div id="lab" hidden>
 <section id="picker" aria-label="Templates"></section>
 
@@ -344,5 +385,6 @@ if(h&&h.ready)h.ready(start);else start(h&&h.data||{});
 }
 </script>
 <script src="live.js"></script>
+<script src="crypto.js"></script>
 </body>
 </html>
