@@ -45,11 +45,24 @@ python -m engine.run --mode quick --force    # uses ./local.db unless DATABASE_U
 uvicorn api.main:app --reload
 ```
 
+## NSE engine runs on your laptop
+
+nseindia.com returns **403 Forbidden** to cloud servers (confirmed from Render), so the NSE part runs on a Windows laptop with an Indian internet connection and writes to the same Neon database the website reads. Crypto keeps running on Render 24/7.
+
+1. Install Python 3.12 from python.org (tick **Add python.exe to PATH**).
+2. On GitHub, **Code → Download ZIP**, and unzip it anywhere (e.g. `D:\market-prompt-lab`).
+3. Double-click `laptop\setup.bat`. When Notepad opens `.env`, paste the Neon connection string after `DATABASE_URL=` and save.
+4. Double-click `laptop\test_now.bat` to check: it prints `'status': 'ok'` and the cards appear on the website.
+5. Double-click `laptop\start.bat` on market days and leave the window open. It writes the daily note at ~08:30 and a read every 30 min from 09:15 to 15:30 IST, and sleeps the rest of the time.
+6. Optional: `laptop\autostart_on.bat` starts it every time you log in to Windows.
+
+The server's `/api/tick` stays off for NSE unless `NSE_ON_SERVER=1` is set on Render.
+
 ## Data source: nseindia.com
 
 The engine uses the open-source [`nse`](https://github.com/BennyThadikaran/NseIndiaApi) client, which reads the same endpoints as NSE's quote pages and handles their cookies and rate limits. Two things to know:
 
-- NSE sometimes blocks requests from cloud servers. The Render service is in Singapore. If runs fail with HTTP 401/403 errors from NSE, the engine has to run from an Indian connection (e.g. `python -m engine.run` on your laptop with the same `DATABASE_URL`).
+- NSE blocks cloud servers, which is why the NSE engine runs on the laptop (above).
 - NSE's website terms restrict automated access; keep the watchlist small (each run makes ~6 requests per stock) and use it for personal research.
 
 ## Note

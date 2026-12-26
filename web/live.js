@@ -73,7 +73,7 @@
       const deep = Object.fromEntries((data.deep || []).map(d => [d.symbol, d]));
       const q = data.quick || [];
       $('#cards').innerHTML = q.length ? q.map(x => card(x, deep[x.symbol])).join('')
-        : '<div class="empty">No signals yet. The engine runs every 30 minutes on market days (09:15–15:30 IST), or start it by hand from GitHub → Actions → Analysis engine → Run workflow.</div>';
+        : '<div class="empty">No NSE signals yet. They come from the laptop engine (laptop\\start.bat) every 30 minutes on market days, 09:15–15:30 IST.</div>';
       const lr = data.last_run;
       $('#status').textContent = lr ? `Last run ${ago(lr.finished_at || lr.started_at)} · ${lr.status}${lr.note && lr.note.startsWith('Market closed') ? ' · market closed' : ''}` : 'Waiting for the first run';
     } catch (e) {

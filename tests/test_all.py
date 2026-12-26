@@ -159,6 +159,8 @@ def test_tick_endpoint(monkeypatch):
     monkeypatch.setattr(runner, "run", lambda mode, cfg, force=False: real(mode, cfg, force=force, fetch=lambda t: (fake_daily(), None)))
     monkeypatch.setenv("ACCESS_KEY", "k")
     c = TestClient(main.app)
+    assert c.post("/api/tick").json()["started"] is False  # off by default: NSE runs on the laptop
+    monkeypatch.setenv("NSE_ON_SERVER", "1")
     assert c.post("/api/tick?force=true").status_code == 401
     r = c.post("/api/tick?force=true&mode=quick", headers={"X-Access-Key": "k"}).json()
     assert r["started"] is True
@@ -169,3 +171,14 @@ def test_tick_endpoint(monkeypatch):
     assert main._state["last"]["status"] == "ok"
     again = c.post("/api/tick?force=true&mode=quick", headers={"X-Access-Key": "k"}).json()
     assert again["started"] is False
+
+
+def test_local_loop_schedule():
+    from datetime import datetime
+    from engine.local_loop import next_wake
+    from engine.market import IST
+    assert next_wake(datetime(2026, 12, 28, 10, 20, tzinfo=IST)) // 60 == 25      # -> 10:45
+    assert next_wake(datetime(2026, 12, 28, 10, 50, tzinfo=IST)) // 60 == 25      # -> 11:15
+    assert 60 * 60 * 16.5 <= next_wake(datetime(2026, 12, 28, 16, 0, tzinfo=IST)) < 60 * 60 * 16.5 + 60  # -> 08:30 next day
+    sat = next_wake(datetime(2026, 12, 26, 12, 0, tzinfo=IST))
+    assert 60 * 60 * 44 < sat < 60 * 60 * 45                                       # Sat noon -> Mon 08:30

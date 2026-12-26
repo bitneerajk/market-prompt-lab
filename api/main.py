@@ -83,6 +83,10 @@ def _work(mode: str, force: bool):
 @app.api_route("/api/tick", methods=["GET", "POST"])
 def tick(mode: str = Query(default="auto", pattern="^(auto|quick|deep)$"), force: bool = False,
          x_access_key: str | None = Header(default=None), key: str | None = Query(default=None)):
+    if os.environ.get("NSE_ON_SERVER", "0") != "1":
+        # nseindia.com blocks cloud servers, so the NSE engine runs on the laptop
+        # (laptop/start.bat) and writes to the same database. Set NSE_ON_SERVER=1 to try here.
+        return {"started": False, "reason": "NSE engine runs on the laptop (NSE blocks cloud servers)"}
     if force:
         want = os.environ.get("ACCESS_KEY", "")
         if want and not secrets.compare_digest(x_access_key or key or "", want):
