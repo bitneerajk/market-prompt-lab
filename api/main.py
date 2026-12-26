@@ -160,7 +160,7 @@ def crypto_resume():
     return {"resumed": True}
 
 
-@app.get("/api/diag/nse", dependencies=[Depends(check_key)])
+@app.get("/api/diag/nse")
 def diag_nse():
     """Which NSE sources answer this server? (nseindia.com blocks many cloud IPs.)"""
     import httpx
