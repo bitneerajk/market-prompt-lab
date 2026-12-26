@@ -1,14 +1,15 @@
 name: Analysis engine
 
-# Every 30 min, all day, every day (cron is UTC). This only wakes the API on
-# Render and asks it to run; the server decides what is due:
-#  - NSE signals: only 08:30-16:00 IST on weekdays (others are no-ops)
-#  - Crypto paper trading: 24/7 (stops/targets are checked on 5-minute candles,
-#    so a 30-minute cycle doesn't miss a stop between runs)
-# No secrets are needed here: keys live on Render.
+# Wakes the free Render API and asks it to run. The server decides what is due:
+#  - NSE: quick reads 09:15-15:30 IST and the daily note before the open (weekdays)
+#  - Crypto paper trading: every run, 24/7 (stops/targets are replayed on
+#    5-minute candles, so nothing is missed between runs)
+# Schedule (UTC): every hour, plus the half-hours during NSE hours. This keeps
+# the free Render instance asleep most of the time, within its monthly hours.
 on:
   schedule:
-    - cron: "0,30 * * * *"
+    - cron: "0 * * * *"
+    - cron: "30 3-10 * * 1-5"
   workflow_dispatch:
 
 jobs:

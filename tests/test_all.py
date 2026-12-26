@@ -20,26 +20,16 @@ def fake_daily(n=400, seed=1, trend=0.0008):
     return pd.DataFrame({"Open": op, "High": high, "Low": low, "Close": close, "Volume": vol}, index=idx)
 
 
-class FakeClient:
-    """Stands in for anthropic.Anthropic()."""
-
-    def __init__(self):
-        self.messages = self
-        self.calls = []
-
-    def create(self, **kw):
-        self.calls.append(kw)
-        if kw.get("tools"):
-            return SimpleNamespace(stop_reason="end_turn", content=[
-                SimpleNamespace(type="web_search_tool_result",
-                                content=[SimpleNamespace(url="https://example.com/a", title="News A")]),
-                SimpleNamespace(type="text", text="**Verdict: Bullish (65%)**\n\n## Key news\nSample.",
-                                citations=None)])
-        body = {"signal": "Buy", "confidence": 71, "headline": "Uptrend intact above 50-day average",
-                "plan": {"entry": 1010, "stop_loss": 980, "target": 1080, "risk_reward": 2.3},
-                "watch": ["1050 resistance"], "risks": ["Close below 980"]}
-        return SimpleNamespace(stop_reason="end_turn",
-                               content=[SimpleNamespace(type="text", text="```json\n" + json.dumps(body) + "\n```")])
+SAMPLE_EVENTS = {
+    "announcements": [{"desc": "Outcome of Board Meeting", "an_dt": "24-Dec-2026 18:01:00",
+                       "attchmntText": "Board approved interim dividend of Rs 5 per share.",
+                       "attchmntFile": "https://nsearchives.nseindia.com/corporate/X.pdf"}],
+    "board_meetings": [{"bm_date": "16-Jan-2027", "bm_purpose": "To consider quarterly results", "attachment": ""}],
+    "actions": [{"subject": "Interim Dividend - Rs 5 Per Share", "exDate": "02-Jan-2027"}],
+    "shareholding": [{"date": "30-SEP-2026", "pr_and_prgrp": "50.30", "public_val": "49.70"},
+                     {"date": "30-JUN-2026", "pr_and_prgrp": "50.10", "public_val": "49.90"}],
+    "errors": [],
+}
 
 
 @pytest.fixture(autouse=True)
@@ -64,22 +54,29 @@ def test_indicators_shape():
     json.dumps(m)  # must be JSON-safe
 
 
-def test_parse_json_variants():
-    from engine.llm import normalise, parse_json
-    assert parse_json('Here: {"signal":"buy"} done')["signal"] == "buy"
-    assert normalise({"signal": "Strong Buy", "confidence": "140"}) == {"signal": "strong_buy", "confidence": 100}
-    assert normalise({"signal": "moon"})["signal"] == "hold"
+def test_analyst_read_is_complete_and_consistent():
+    from engine import analyst, indicators
+    for seed, trend in ((1, 0.002), (2, -0.002), (3, 0.0)):
+        m = indicators.compute(fake_daily(seed=seed, trend=trend))
+        a = analyst.quick_read("TEST", m)
+        assert a["signal"] in analyst.SIGNALS and 0 <= a["confidence"] <= 100
+        assert all(a["indicators"][k] for k in ("moving_averages", "rsi", "macd", "bollinger", "volume"))
+        p = a["plan"]
+        if a["signal"] in ("buy", "strong_buy"):
+            assert p["stop_loss"] < p["entry"] < p["target"]
+            assert (p["entry"] - p["stop_loss"]) / p["entry"] <= 0.1001
+        else:
+            assert p["entry"] is None
 
 
 def test_quick_and_deep_runs_and_api():
     from engine import run as runner
     cfg = runner.load_config()
-    client = FakeClient()
-    fetch = lambda t: (fake_daily(seed=hash(t) % 100), None)
+    fetch = lambda t: (fake_daily(seed=sum(map(ord, t)) % 100, trend=0.002), None)
 
-    r = runner.run("quick", cfg, force=True, fetch=fetch, client=client)
+    r = runner.run("quick", cfg, force=True, fetch=fetch)
     assert r["status"] == "ok" and r["ok"] == len(cfg["symbols"])
-    r = runner.run("deep", cfg, force=True, fetch=fetch, client=client)
+    r = runner.run("deep", cfg, force=True, fetch=fetch, events=lambda s: SAMPLE_EVENTS)
     assert r["status"] == "ok"
 
     from fastapi.testclient import TestClient
@@ -87,22 +84,14 @@ def test_quick_and_deep_runs_and_api():
     c = TestClient(app)
     d = c.get("/api/latest").json()
     assert len(d["quick"]) == len(cfg["symbols"])
-    assert d["quick"][0]["signal"] == "buy" and d["quick"][0]["source"] == "claude"
-    assert d["deep"][0]["analysis"]["verdict"] == "Bullish"
-    assert d["deep"][0]["analysis"]["sources"][0]["url"] == "https://example.com/a"
+    assert d["quick"][0]["source"] == "rules" and d["quick"][0]["analysis"]["headline"]
+    note = d["deep"][0]["analysis"]
+    assert note["verdict"] in ("Bullish", "Neutral", "Bearish")
+    assert "16-Jan-2027" in note["markdown"] and "promoters buying" in note["markdown"]
+    assert note["sources"][0]["url"].startswith("https://nsearchives")
     assert d["last_run"]["mode"] == "deep"
     h = c.get("/api/history/reliance?mode=quick").json()
     assert h and h[0]["symbol"] == "RELIANCE"
-
-
-def test_rules_fallback_without_key(monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    from engine import db
-    from engine import run as runner
-    cfg = runner.load_config()
-    r = runner.run("quick", cfg, force=True, fetch=lambda t: (fake_daily(), None))
-    assert r["ok"] == len(cfg["symbols"]) and r["claude_calls"] == 0
-    assert db.latest("quick")[0]["source"] == "rules"
 
 
 def test_access_key(monkeypatch):
@@ -119,7 +108,7 @@ def test_holiday_skip():
     from engine import run as runner
     cfg = runner.load_config()
     old = fake_daily().iloc[:-5]  # last bar is days ago
-    r = runner.run("quick", cfg, force=False, fetch=lambda t: (old, None), client=FakeClient())
+    r = runner.run("quick", cfg, force=False, fetch=lambda t: (old, None))
     assert r["ok"] == 0 and "Market closed" in r["notes"][0]
 
 
@@ -127,8 +116,8 @@ def test_deep_once_a_day():
     from engine import run as runner
     cfg = runner.load_config()
     fetch = lambda t: (fake_daily(), None)
-    assert runner.run("deep", cfg, fetch=fetch, client=FakeClient())["status"] == "ok"
-    assert "skipped" in runner.run("deep", cfg, fetch=fetch, client=FakeClient())
+    assert runner.run("deep", cfg, fetch=fetch)["status"] == "ok"
+    assert "skipped" in runner.run("deep", cfg, fetch=fetch)
 
 
 def nse_rows():
@@ -169,7 +158,6 @@ def test_tick_endpoint(monkeypatch):
     real = runner.run
     monkeypatch.setattr(runner, "run", lambda mode, cfg, force=False: real(mode, cfg, force=force, fetch=lambda t: (fake_daily(), None)))
     monkeypatch.setenv("ACCESS_KEY", "k")
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     c = TestClient(main.app)
     assert c.post("/api/tick?force=true").status_code == 401
     r = c.post("/api/tick?force=true&mode=quick", headers={"X-Access-Key": "k"}).json()

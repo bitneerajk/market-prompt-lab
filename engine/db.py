@@ -33,7 +33,7 @@ signals = Table(
     Column("price", Float),
     Column("signal", String(16)),
     Column("confidence", Integer),
-    Column("source", String(16)),          # "claude" or "rules"
+    Column("source", String(16)),          # "rules" (free, rule-based analyst)
     Column("model", String(64)),
     Column("metrics", Text),               # JSON: computed indicators
     Column("analysis", Text),              # JSON: Claude's structured read / note

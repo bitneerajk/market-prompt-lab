@@ -37,7 +37,7 @@
   function card(q, d) {
     const a = q.analysis || {}, m = q.metrics || {}, p = a.plan || {};
     const list = xs => (xs && xs.length) ? '<ul>' + xs.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
-    const deep = d ? `<details><summary>Today's research note · ${esc(d.analysis?.verdict || '')}</summary>
+    const deep = d ? `<details><summary>Today's NSE research note · ${esc(d.analysis?.verdict || '')}</summary>
       <div class="dn">${md(d.analysis?.markdown)}</div>
       <div class="srcs">${(d.analysis?.sources || []).filter(s => /^https:\/\//.test(s.url)).slice(0, 6)
         .map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || new URL(s.url).hostname)}</a>`).join(' · ')}</div>
@@ -49,7 +49,7 @@
         <span class="badge ${esc(q.signal)}">${esc(LABEL[q.signal] || q.signal)}${q.confidence != null ? ' · ' + esc(q.confidence) + '%' : ''}</span></div>
       <p class="hl">${esc(a.headline || '')}</p>
       <div class="plan"><div>Entry<b>${num(p.entry)}</b></div><div>Stop<b>${num(p.stop_loss)}</b></div><div>Target<b>${num(p.target)}</b></div><div>R:R<b>${num(p.risk_reward)}</b></div></div>
-      <div class="meta">${m.live && m.live.vwap ? 'VWAP ' + num(m.live.vwap) + ' · ' : ''}${m.live && m.live.delivery_pct ? 'Delivery ' + num(m.live.delivery_pct) + '% · ' : ''}RSI ${num(m.rsi14)} · Trend ${esc(m.trend?.daily || '—')} / ${esc(m.trend?.weekly || '—')} · ${q.source === 'claude' ? 'Claude read' : 'Rule score'}</div>
+      <div class="meta">${m.live && m.live.vwap ? 'VWAP ' + num(m.live.vwap) + ' · ' : ''}${m.live && m.live.delivery_pct ? 'Delivery ' + num(m.live.delivery_pct) + '% · ' : ''}RSI ${num(m.rsi14)} · Trend ${esc(m.trend?.daily || '—')} / ${esc(m.trend?.weekly || '—')} · ${esc(a.pattern && a.pattern !== 'none clear' ? a.pattern : 'Rule-based read')}</div>
       ${a.watch?.length ? '<b style="font-size:14px">Watch</b>' + list(a.watch) : ''}
       ${a.risks?.length ? '<b style="font-size:14px">Risks</b>' + list(a.risks) : ''}
       <div class="meta">Updated ${esc(ago(q.created_at))} · prices as of ${esc(m.as_of || '—')}</div>

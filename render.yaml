@@ -13,8 +13,6 @@ services:
         value: "3.12.7"
       - key: DATABASE_URL
         sync: false        # Neon connection string
-      - key: ANTHROPIC_API_KEY
-        sync: false        # from console.anthropic.com
       - key: ACCESS_KEY
         sync: false        # password for the site and for forced runs
       - key: CORS_ORIGINS
