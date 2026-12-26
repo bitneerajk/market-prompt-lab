@@ -158,3 +158,35 @@ def crypto_resume():
     cstore.get_account(ctrader.load_config()["account"]["starting_balance_inr"])
     cstore.save_account(paused_until=None, pause_reason=None, loss_streak=0)
     return {"resumed": True}
+
+
+@app.get("/api/diag/nse", dependencies=[Depends(check_key)])
+def diag_nse():
+    """Which NSE sources answer this server? (nseindia.com blocks many cloud IPs.)"""
+    import httpx
+    from datetime import date, timedelta
+    h = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36",
+         "Accept": "*/*", "Referer": "https://www.nseindia.com/"}
+    out = {}
+    d = date.today()
+    tried = 0
+    while tried < 6:
+        d -= timedelta(days=1)
+        if d.weekday() >= 5:
+            continue
+        tried += 1
+        url = f"https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{d:%d%m%Y}.csv"
+        try:
+            r = httpx.get(url, headers=h, timeout=20, follow_redirects=True)
+            out[url] = {"status": r.status_code, "bytes": len(r.content), "head": r.text[:120] if r.status_code == 200 else ""}
+            if r.status_code == 200:
+                break
+        except Exception as e:
+            out[url] = {"error": f"{type(e).__name__}: {e}"}
+    for url in ("https://www.nseindia.com/", "https://www.nseindia.com/api/marketStatus"):
+        try:
+            r = httpx.get(url, headers=h, timeout=20)
+            out[url] = {"status": r.status_code}
+        except Exception as e:
+            out[url] = {"error": f"{type(e).__name__}: {e}"}
+    return out
